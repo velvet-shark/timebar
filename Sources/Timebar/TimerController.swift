@@ -16,9 +16,19 @@ final class TimerController: ObservableObject {
             scheduleNextRefresh()
         }
     }
+    @Published var shortcuts: ShortcutSettings {
+        didSet {
+            guard shortcuts != oldValue else { return }
+            if let data = try? JSONEncoder().encode(shortcuts) {
+                defaults.set(data, forKey: "shortcuts.v1")
+            }
+            onShortcutsChange?(shortcuts)
+        }
+    }
 
     var onChange: (() -> Void)?
     var onStart: (() -> Void)?
+    var onShortcutsChange: ((ShortcutSettings) -> Void)?
     private let defaults: UserDefaults
     private var ticker: Timer?
     private var completionSound: NSSound?
@@ -31,6 +41,7 @@ final class TimerController: ObservableObject {
         self.defaults = defaults
         self.session = .restored(from: defaults.data(forKey: "session.v1"), at: Date())
         self.appearance = .restored(from: defaults.data(forKey: "appearance.v1"))
+        self.shortcuts = .restored(from: defaults.data(forKey: "shortcuts.v1"))
         saveSession()
         scheduleNextRefresh()
     }
@@ -59,6 +70,7 @@ final class TimerController: ObservableObject {
     func pauseOrResume() {
         now = Date()
         if session.refresh(at: now) { finish(); return }
+        guard session.isActive else { return }
         if session.phase == .running { session.pause(at: now) }
         else if session.phase == .paused { session.resume(at: now) }
         commit()

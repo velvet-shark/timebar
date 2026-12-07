@@ -24,18 +24,34 @@ To update, quit Timebar, download the latest DMG, and replace the app in Applica
 
 ## Use
 
-- Start a preset immediately: 5, 15, 25, 50, 60, or 90 minutes.
+- Start a preset immediately: 5, 15, 25, 60, 90 minutes, or 3 hours.
 - Set a custom duration from 1 second to 24 hours. Type into Hours, Minutes, and Seconds, or use the steppers and arrow keys. Press Return or the start arrow to begin.
 - Open the menu to see the remaining time and percentage. Pause, resume, stop, or restart from there.
 - Starting another timer replaces the current one. A paused timer leaves the line at its current width.
 - At zero, the line disappears and the menu icon becomes a checkmark. An optional quiet sound marks completion.
+
+### Keyboard shortcuts
+
+When the menu is open:
+
+| Shortcut | Action |
+| --- | --- |
+| `Space` | Start, Go again, pause, or resume |
+| `⌘1`–`⌘6` | Start a quick-start preset |
+| `⌘R` | Restart the current duration |
+| `⌘.` | Stop and clear the active timer |
+| `⌘,` | Toggle appearance and options |
+| `Esc` | Close the menu and return focus to your previous app |
+| `⌘Q` | Quit Timebar |
+
+You can also assign optional **global shortcuts** in settings (**Open Timebar**, **Go again**, and **Pause or resume**) that work from any app, including bare function keys such as `F12`. None are set by default, and no Accessibility permission is required. **Go again** and **Pause or resume** run silently without opening the menu or stealing focus.
 
 <p>
   <img src="docs/images/timer.jpg" alt="Timebar timer controls showing the remaining time, progress, presets, and custom duration fields" width="360">
   <img src="docs/images/appearance.jpg" alt="Timebar appearance settings with the blue Subtle preset, 1 pt thickness, and 65% opacity" width="360">
 </p>
 
-Timer controls and appearance settings from the current source build.
+Timer controls and appearance settings.
 
 ## Make it yours
 
@@ -49,6 +65,7 @@ Timebar defaults to Subtle: blue, 1 point thick, at 65% opacity. Choose a preset
 | Position | Below the menu bar, top edge, or bottom edge |
 | Displays | All displays or the primary display |
 | Extras | Faint background track, menu bar countdown, completion sound |
+| Shortcuts | Optional global shortcuts for Open Timebar, Go again, and Pause or resume |
 
 On a Retina display, 0.5 points is one physical pixel. Standard-resolution displays use a one-pixel minimum. The overlay never intercepts clicks or takes keyboard focus.
 
@@ -97,7 +114,7 @@ Build both Mac architectures:
 
 The app is written to `dist/Timebar.app`. Builds use a local ad hoc signature by default. See [Distribution](docs/DISTRIBUTION.md) for the Developer ID signing, notarization, and DMG release workflow.
 
-`TimebarCore` contains deterministic timer state, refresh scheduling, duration validation, appearance settings, and display geometry. `Timebar` contains the SwiftUI menu and AppKit status item and overlay. Timer arithmetic is separate from real clocks and UI, so it can be tested without sleeping or driving the desktop.
+`TimebarCore` contains deterministic timer state, refresh scheduling, duration validation, appearance and shortcut settings, and display geometry. `Timebar` contains the SwiftUI menu and AppKit status item, global hotkeys, and overlay. Timer arithmetic is separate from real clocks and UI, so it can be tested without sleeping or driving the desktop.
 
 ## Contributing
 

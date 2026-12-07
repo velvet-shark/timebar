@@ -20,7 +20,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let popover = NSPopover()
     private let controller = TimerController()
     private let overlay = OverlayController()
+    private let hotKeys = HotKeyManager()
     private let popoverState = PopoverState()
+    private var previousApplication: NSRunningApplication?
     private var statusFingerprint = ""
     private var imageFingerprint = ""
     private var displayAwake = true
@@ -51,6 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         controller.onChange = { [weak self] in self?.update() }
         controller.onStart = { [weak self] in self?.popover.performClose(nil) }
+        controller.onShortcutsChange = { [weak self] shortcuts in self?.hotKeys.apply(shortcuts) }
+        hotKeys.onTrigger = { [weak self] action in self?.handleShortcut(action) }
+        hotKeys.apply(controller.shortcuts)
         NotificationCenter.default.addObserver(
             self, selector: #selector(screenChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil
         )
@@ -83,6 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         controller.saveSession()
+        hotKeys.invalidate()
         overlay.close()
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
@@ -91,8 +97,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func popoverWillShow(_ notification: Notification) { controller.setPopoverVisible(true) }
 
     func popoverDidClose(_ notification: Notification) {
+        popoverState.cancelRecording?()
+        popoverState.cancelRecording = nil
+        hotKeys.resume()
         controller.setPopoverVisible(false)
         popover.contentViewController = nil
+        if NSApp.isActive, let previousApplication, !previousApplication.isTerminated {
+            previousApplication.activate()
+        }
+        self.previousApplication = nil
     }
 
     @objc private func togglePopover() {
@@ -102,15 +115,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func showPopover() {
         guard let button = statusItem?.button else { return }
+        if !popover.isShown,
+           let frontmost = NSWorkspace.shared.frontmostApplication,
+           frontmost.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+            previousApplication = frontmost
+        }
         controller.refresh()
         if popover.contentViewController == nil {
             popover.contentViewController = NSHostingController(
-                rootView: PopoverView(controller: controller, state: popoverState)
+                rootView: PopoverView(
+                    controller: controller,
+                    state: popoverState,
+                    onRecordingChange: { [weak self] recording in
+                        if recording { self?.hotKeys.suspend() }
+                        else { self?.hotKeys.resume() }
+                    }
+                )
             )
         }
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
+        let window = popover.contentViewController?.view.window
+        window?.makeKey()
+        window?.makeFirstResponder(nil)
+    }
+
+    private func handleShortcut(_ action: ShortcutAction) {
+        switch action {
+        case .togglePopover:
+            togglePopover()
+        case .restartTimer:
+            controller.restart()
+        case .pauseOrResume:
+            controller.pauseOrResume()
+        }
     }
 
     @objc private func screenChanged() {

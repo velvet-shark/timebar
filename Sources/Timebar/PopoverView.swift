@@ -14,12 +14,14 @@ final class PopoverState: ObservableObject {
     @Published var hours = "0"
     @Published var minutes = "25"
     @Published var seconds = "0"
+    var cancelRecording: (() -> Void)?
 }
 
 @MainActor
 struct PopoverView: View {
     @ObservedObject var controller: TimerController
     @ObservedObject var state: PopoverState
+    let onRecordingChange: (Bool) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -54,7 +56,7 @@ struct PopoverView: View {
 
             Group {
                 if state.tab == .timer { TimerPane(controller: controller, state: state) }
-                else { AppearancePane(controller: controller) }
+                else { AppearancePane(controller: controller, state: state, onRecordingChange: onRecordingChange) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
@@ -84,12 +86,27 @@ struct PopoverView: View {
 
 @MainActor
 private struct TimerPane: View {
+    private struct QuickPreset: Identifiable {
+        let id: Int
+        let value: String
+        let unit: String
+        let name: String
+        let spokenDuration: String
+        let shortcutKey: Character
+
+        var seconds: TimeInterval { TimeInterval(id * 60) }
+    }
+
     @ObservedObject var controller: TimerController
     @ObservedObject var state: PopoverState
 
-    private let presets: [(minutes: Int, name: String)] = [
-        (5, "Short break"), (15, "Quick focus"), (25, "Pomodoro"),
-        (50, "Deep work"), (60, "One hour"), (90, "Long focus"),
+    private let presets: [QuickPreset] = [
+        QuickPreset(id: 5, value: "5", unit: "min", name: "Short break", spokenDuration: "5 minute", shortcutKey: "1"),
+        QuickPreset(id: 15, value: "15", unit: "min", name: "Quick focus", spokenDuration: "15 minute", shortcutKey: "2"),
+        QuickPreset(id: 25, value: "25", unit: "min", name: "Pomodoro", spokenDuration: "25 minute", shortcutKey: "3"),
+        QuickPreset(id: 60, value: "60", unit: "min", name: "One hour", spokenDuration: "60 minute", shortcutKey: "4"),
+        QuickPreset(id: 90, value: "90", unit: "min", name: "Long focus", spokenDuration: "90 minute", shortcutKey: "5"),
+        QuickPreset(id: 180, value: "3", unit: "hr", name: "Deep work", spokenDuration: "3 hour", shortcutKey: "6"),
     ]
 
     private var accent: Color { Color(nsColor: controller.appearance.color.nsColor) }
@@ -153,18 +170,21 @@ private struct TimerPane: View {
                     }
                     .buttonStyle(ActionStyle(prominent: true, accent: accent))
                     .keyboardShortcut(.space, modifiers: [])
+                    .help(controller.session.phase == .paused ? "Resume timer (Space)" : "Pause timer (Space)")
 
                     Button(action: controller.stop) {
                         Label("Stop", systemImage: "stop.fill").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(ActionStyle(prominent: false, accent: accent))
-                    .help("Stop and clear this timer")
+                    .keyboardShortcut(".", modifiers: .command)
+                    .help("Stop and clear this timer (⌘.)")
 
                     Button(action: controller.restart) {
                         Image(systemName: "arrow.counterclockwise").frame(width: 18)
                     }
                     .buttonStyle(ActionStyle(prominent: false, accent: accent))
-                    .help("Restart this timer")
+                    .keyboardShortcut("r", modifiers: .command)
+                    .help("Restart this timer (⌘R)")
                     .accessibilityLabel("Restart timer")
                 } else {
                     Button(action: controller.restart) {
@@ -172,34 +192,46 @@ private struct TimerPane: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(ActionStyle(prominent: true, accent: accent))
+                    .keyboardShortcut(.space, modifiers: [])
+                    .help(controller.session.phase == .finished ? "Start this timer again (Space or ⌘R)" : "Start this timer (Space or ⌘R)")
+                    .background {
+                        Button("", action: controller.restart)
+                            .buttonStyle(.plain)
+                            .keyboardShortcut("r", modifiers: .command)
+                            .opacity(0)
+                            .frame(width: 0, height: 0)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
                 }
             }
 
             VStack(alignment: .leading, spacing: 10) {
                 SectionLabel(text: isActive ? "Start a new timer" : "Quick start")
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                    ForEach(presets, id: \.minutes) { preset in
-                        Button { controller.start(TimeInterval(preset.minutes * 60)) } label: {
+                    ForEach(presets) { preset in
+                        Button { controller.start(preset.seconds) } label: {
                             VStack(alignment: .leading, spacing: 5) {
                                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                                    Text("\(preset.minutes)").font(.system(size: 21, weight: .medium, design: .rounded))
-                                    Text("min").font(.system(size: 10)).foregroundStyle(.secondary)
+                                    Text(preset.value).font(.system(size: 21, weight: .medium, design: .rounded))
+                                    Text(preset.unit).font(.system(size: 10)).foregroundStyle(.secondary)
                                 }
                                 Text(preset.name).font(.system(size: 10)).foregroundStyle(.secondary)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 10)
-                            .background(tileBackground(preset.minutes), in: RoundedRectangle(cornerRadius: 10))
+                            .background(tileBackground(preset.seconds), in: RoundedRectangle(cornerRadius: 10))
                             .overlay {
                                 RoundedRectangle(cornerRadius: 10)
-                                    .strokeBorder(accent.opacity(controller.session.duration == Double(preset.minutes * 60) ? 0.35 : 0), lineWidth: 1)
+                                    .strokeBorder(accent.opacity(controller.session.duration == preset.seconds ? 0.35 : 0), lineWidth: 1)
                             }
                             .contentShape(RoundedRectangle(cornerRadius: 10))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Start \(preset.minutes) minute timer, \(preset.name)")
-                        .help("Start a \(preset.minutes) minute timer immediately")
+                        .keyboardShortcut(KeyEquivalent(preset.shortcutKey), modifiers: .command)
+                        .accessibilityLabel("Start \(preset.spokenDuration) timer, \(preset.name)")
+                        .help("Start a \(preset.spokenDuration) timer immediately (⌘\(String(preset.shortcutKey)))")
                     }
                 }
             }
@@ -241,8 +273,8 @@ private struct TimerPane: View {
         }
     }
 
-    private func tileBackground(_ minutes: Int) -> Color {
-        controller.session.duration == Double(minutes * 60) ? accent.opacity(0.09) : Color.primary.opacity(0.035)
+    private func tileBackground(_ seconds: TimeInterval) -> Color {
+        controller.session.duration == seconds ? accent.opacity(0.09) : Color.primary.opacity(0.035)
     }
 
     private func startCustom() {
@@ -255,6 +287,8 @@ private struct TimerPane: View {
 @MainActor
 private struct AppearancePane: View {
     @ObservedObject var controller: TimerController
+    @ObservedObject var state: PopoverState
+    let onRecordingChange: (Bool) -> Void
     private var accent: Color { Color(nsColor: controller.appearance.color.nsColor) }
     private let swatches: [(name: String, color: BarColor)] = [
         ("Blue", .blue), ("Mint", .mint), ("Amber", .amber),
@@ -346,10 +380,19 @@ private struct AppearancePane: View {
                 Text("Your line stays visible while paused. With an auto-hidden menu bar, it keeps its position below the menu area.")
                     .font(.system(size: 10)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+
+                Divider()
+
+                ShortcutSettingsSection(
+                    shortcuts: $controller.shortcuts,
+                    accent: accent,
+                    onRecordingChange: onRecordingChange,
+                    registerCancel: { state.cancelRecording = $0 }
+                )
             }
             .padding(20)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.automatic)
     }
 
     private var customColor: Binding<Color> {
