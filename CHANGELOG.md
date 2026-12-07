@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 - 2026-12-07
+
+- Add optional global shortcuts in settings for Open Timebar, Go again, and Pause or resume, including bare function keys such as F12, with no Accessibility permission required.
+- Add in-menu keyboard shortcuts: Space to start, Go again, pause, or resume, Command-1 through Command-6 for quick-start presets, Command-R to restart, and Command-Period to stop.
+- Restore keyboard focus to your previous app when closing the Timebar menu.
+- Replace the 50-minute quick-start preset with a 3-hour Deep work preset.
+
 ## 1.0.1 - 2026-09-22
 
 - Ship a Developer ID signed and Apple-notarized DMG with drag-to-Applications installation.

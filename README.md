@@ -8,13 +8,13 @@ Native Swift. No accounts, analytics, network requests, or third-party dependenc
 
 ## Download
 
-**[Download Timebar 1.0.1 for macOS](https://github.com/velvet-shark/timebar/releases/download/v1.0.1/Timebar-1.0.1-macOS-universal.dmg)**
+**[Download Timebar 1.1.0 for macOS](https://github.com/velvet-shark/timebar/releases/download/v1.1.0/Timebar-1.1.0-macOS-universal.dmg)**
 
 **1.73 MB download · 3.35 MB of app-bundle files**, including both Mac architectures. Filesystem space used after installation can differ.
 
 Requires **macOS 14 Sonoma or later**, including macOS 26 Tahoe. The universal download includes Apple silicon and Intel binaries. Interactive testing has been performed on Apple silicon; see [verification](VERIFICATION.md) for coverage.
 
-1. Download and open `Timebar-1.0.1-macOS-universal.dmg`.
+1. Download and open `Timebar-1.1.0-macOS-universal.dmg`.
 2. Drag **Timebar** onto the **Applications** shortcut in the disk image.
 3. Open **Timebar** from Applications, then click its timer icon in the menu bar. There is no Dock icon.
 
